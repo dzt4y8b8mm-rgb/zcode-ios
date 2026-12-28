@@ -1,22 +1,30 @@
 import SwiftUI
 import UIKit
 
+struct SessionGroup: Identifiable {
+    var id: String { name }
+    var name: String
+    var sessions: [SessionSummary]
+}
+
 struct DrawerOverlay: View {
     @EnvironmentObject var model: AppModel
     @State private var query = ""
 
-    private var grouped: [(String, [SessionSummary])] {
+    private var groups: [SessionGroup] {
         let filtered = model.sessions.filter {
             query.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(query)
         }
         var order: [String] = []
         var map: [String: [SessionSummary]] = [:]
         for session in filtered {
-            let key = session.workspaceKey.isEmpty ? session.workspaceName : session.workspaceKey
+            let key = session.workspaceKey.isEmpty ? session.workspaceLabel : session.workspaceKey
             if map[key] == nil { order.append(key) }
             map[key, default: []].append(session)
         }
-        return order.map { ($0, map[$0] ?? []) }
+        return order.map { key in
+            SessionGroup(name: key, sessions: map[key] ?? [])
+        }
     }
 
     var body: some View {
@@ -74,8 +82,8 @@ struct DrawerOverlay: View {
                                 .padding(.top, 26)
                         }
 
-                        ForEach(grouped, id: \.0) { name, items in
-                            Text(name.isEmpty ? "未命名工作区" : name)
+                        ForEach(groups) { group in
+                            Text(group.name.isEmpty ? "未命名工作区" : group.name)
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(Palette.textTertiary)
                                 .textCase(.uppercase)
@@ -83,7 +91,7 @@ struct DrawerOverlay: View {
                                 .padding(.top, 14)
                                 .padding(.bottom, 4)
 
-                            ForEach(items) { session in
+                            ForEach(group.sessions) { session in
                                 Button {
                                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                                     Task { await model.open(session) }
@@ -103,7 +111,7 @@ struct DrawerOverlay: View {
             .frame(maxHeight: .infinity)
             .background {
                 ZStack {
-                    Palette.surface.opacity(0.92)
+                    Palette.inkSoft.opacity(0.94)
                     Rectangle().fill(.ultraThinMaterial)
                 }
                 .ignoresSafeArea()

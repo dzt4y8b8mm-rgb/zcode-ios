@@ -1,9 +1,10 @@
 import SwiftUI
 import AVFoundation
+import UIKit
 
 struct ScanSheet: View {
     var onResult: (String?) -> Void
-    @State private var authorized = true
+    @State private var denied = false
 
     var body: some View {
         ZStack {
@@ -41,15 +42,22 @@ struct ScanSheet: View {
         .task {
             let status = AVCaptureDevice.authorizationStatus(for: .video)
             if status == .notDetermined {
-                authorized = await AVCaptureDevice.requestAccess(for: .video)
+                let granted = await AVCaptureDevice.requestAccess(for: .video)
+                denied = !granted
             } else {
-                authorized = status == .authorized
+                denied = status != .authorized
             }
         }
-        .alert("相机没权限", isPresented: .constant(!authorized)) {
-            Button("知道了") { onResult(nil) }
+        .alert("相机没权限", isPresented: $denied) {
+            Button("去设置") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+                onResult(nil)
+            }
+            Button("用链接", role: .cancel) { onResult(nil) }
         } message: {
-            Text("去设置里给相机权限，或者回到上一步粘贴配对链接。")
+            Text("扫码要用相机。不开也行，回去粘贴配对链接。")
         }
     }
 }
