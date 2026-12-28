@@ -40,6 +40,11 @@ struct RootView: View {
                 .presentationDetents([.large])
                 .presentationBackground(.clear)
         }
+        .onChange(of: model.isTurnRunning) { previous, current in
+            if previous && !current, UserDefaults.standard.bool(forKey: "notifyOnFinish") {
+                Notifier.turnFinished(title: model.activeSession?.displayTitle ?? "ZCode")
+            }
+        }
         .task {
             if model.hasPairing {
                 model.connect()

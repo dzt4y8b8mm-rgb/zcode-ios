@@ -6,6 +6,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: false
@@ -22,7 +25,6 @@ jobs:
           set -e
           XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
-          xcode-select -p
           xcodebuild -version
 
       - name: Install XcodeGen
@@ -74,10 +76,13 @@ jobs:
             checksum.txt
           retention-days: 30
 
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish release
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v0.1.0
+          name: ZCode Mobile 0.1.0
+          make_latest: true
           files: |
             ZCodeMobile.ipa
             checksum.txt
