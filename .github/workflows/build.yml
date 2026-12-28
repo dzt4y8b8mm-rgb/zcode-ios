@@ -1,13 +1,13 @@
 name: build-ipa
 
+# 仅作私有出包机：只编译并上传 artifact，不发布 Release、不对外暴露产物。
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -89,21 +89,4 @@ jobs:
           path: |
             ZCodeMobile.ipa
             checksum.txt
-          retention-days: 30
-
-      - name: Publish release
-        if: success()
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.1
-          name: ZCode Mobile 0.1.1
-          make_latest: true
-          files: |
-            ZCodeMobile.ipa
-            checksum.txt
-          body: |
-            修复：玻璃层把布局撑成满屏（首页、连接电脑、底栏）。
-            新增：使用 ZCode 桌面端图标（Apache-2.0，来自 zai-org/ZCode）。
-            未签名 IPA，用 SideStore / AltStore 签名安装，SHA256 见 checksum.txt。
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          retention-days: 14
