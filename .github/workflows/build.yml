@@ -1,0 +1,70 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ZCodeMobile.xcodeproj \
+            -scheme ZCodeMobile \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tail -n 250
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "App: $APP"
+          cp -R "$APP" Payload/
+          zip -qry ZCodeMobile.ipa Payload
+          shasum -a 256 ZCodeMobile.ipa > checksum.txt
+          cat checksum.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZCodeMobile-ipa
+          path: |
+            ZCodeMobile.ipa
+            checksum.txt
+          retention-days: 30
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ZCodeMobile.ipa
+            checksum.txt
+          body: |
+            ZCode 手机端未签名包，用 SideStore / AltStore 签名安装。
+            SHA256 见 checksum.txt。
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
