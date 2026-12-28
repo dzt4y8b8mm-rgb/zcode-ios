@@ -1,13 +1,16 @@
 name: build-ipa
 
-# 仅作私有出包机：只编译并上传 artifact，不发布 Release、不对外暴露产物。
+# 只做出包机：编译完把 IPA 放到仓库 dist/，不创建 Release、不当发布渠道。
+
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "dist/**"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -31,16 +34,20 @@ jobs:
         run: |
           set -e
           mkdir -p ZCodeMobile/Assets.xcassets/AppIcon.appiconset
-          curl -sSL -o /tmp/zcode-icon.png \
-            https://raw.githubusercontent.com/zai-org/ZCode/main/packages/desktop/build/icons/1024x1024.png
-          python3 -m pip install --quiet --disable-pip-version-check pillow
-          python3 scripts/make_app_icon.py /tmp/zcode-icon.png ZCodeMobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          SRC=https://raw.githubusercontent.com/zai-org/ZCode/main/packages/desktop/build/icons/1024x1024.png
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/zcode-icon.png "$SRC"
+          file /tmp/zcode-icon.png
+          # 用系统自带 sips 去 alpha：PNG -> JPEG（无 alpha）-> PNG。原图是黑底白 Z、四角透明，
+          # JPEG 会把透明区补成黑，视觉上与原图一致，且无需装任何第三方包。
+          sips -s format jpeg -s formatOptions best /tmp/zcode-icon.png --out /tmp/zcode-icon.jpg >/dev/null
+          sips -s format png -z 1024 1024 /tmp/zcode-icon.jpg --out ZCodeMobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png >/dev/null
           file ZCodeMobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          sips -g pixelWidth -g pixelHeight -g hasAlpha ZCodeMobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 
       - name: Get XcodeGen
         run: |
           set -e
-          curl -sSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
           unzip -q xcodegen.zip
           chmod +x xcodegen/bin/xcodegen
           ./xcodegen/bin/xcodegen --version
@@ -75,6 +82,7 @@ jobs:
 
       - name: Package IPA
         run: |
+          set -e
           mkdir -p Payload
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           echo "App: $APP"
@@ -82,6 +90,22 @@ jobs:
           zip -qry ZCodeMobile.ipa Payload
           shasum -a 256 ZCodeMobile.ipa > checksum.txt
           cat checksum.txt
+
+      - name: Put IPA into dist
+        run: |
+          set -e
+          mkdir -p dist
+          cp ZCodeMobile.ipa dist/ZCodeMobile.ipa
+          cp checksum.txt dist/checksum.txt
+          git config user.name "zcode-ci"
+          git config user.email "zcode-ci@users.noreply.github.com"
+          git add -f dist/ZCodeMobile.ipa dist/checksum.txt
+          if git diff --cached --quiet; then
+            echo "dist unchanged"
+          else
+            git commit -m "ci: refresh dist ipa $(date -u +%Y%m%d-%H%M)"
+            git push
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
