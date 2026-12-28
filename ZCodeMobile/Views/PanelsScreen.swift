@@ -10,6 +10,7 @@ enum PanelSegment: String, CaseIterable {
 struct PanelsScreen: View {
     @EnvironmentObject var model: AppModel
     @State private var segment: PanelSegment = .files
+    @State private var selectedDiff: DiffFile?
 
     var body: some View {
         VStack(spacing: 12) {
@@ -53,8 +54,6 @@ struct PanelsScreen: View {
         .padding(5)
         .glassCard(corner: 20)
     }
-
-    // MARK: - 文件
 
     private var filesPane: some View {
         ScrollView {
@@ -118,8 +117,6 @@ struct PanelsScreen: View {
         return String(format: "%.1f MB", Double(size) / 1048576)
     }
 
-    // MARK: - 审查
-
     private var reviewPane: some View {
         ScrollView {
             LazyVStack(spacing: 9) {
@@ -128,7 +125,7 @@ struct PanelsScreen: View {
                 }
                 ForEach(model.diffs) { diff in
                     Button {
-                        model.openDiff = diff
+                        selectedDiff = diff
                     } label: {
                         HStack(spacing: 9) {
                             Text(diff.status)
@@ -161,7 +158,7 @@ struct PanelsScreen: View {
         .task {
             if model.diffs.isEmpty, model.link.isOnline { await model.loadDiff() }
         }
-        .sheet(item: $model.openDiff) { diff in
+        .sheet(item: $selectedDiff) { diff in
             DiffSheet(diff: diff)
                 .presentationDetents([.large])
                 .presentationBackground(.clear)
