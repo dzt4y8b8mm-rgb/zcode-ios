@@ -27,6 +27,16 @@ jobs:
           if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
           xcodebuild -version
 
+      - name: Build app icon from ZCode desktop
+        run: |
+          set -e
+          mkdir -p ZCodeMobile/Assets.xcassets/AppIcon.appiconset
+          curl -sSL -o /tmp/zcode-icon.png \
+            https://raw.githubusercontent.com/zai-org/ZCode/main/packages/desktop/build/icons/1024x1024.png
+          python3 -m pip install --quiet --disable-pip-version-check pillow
+          python3 scripts/make_app_icon.py /tmp/zcode-icon.png ZCodeMobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          file ZCodeMobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
       - name: Get XcodeGen
         run: |
           set -e
@@ -85,14 +95,15 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: ZCode Mobile 0.1.0
+          tag_name: v0.1.1
+          name: ZCode Mobile 0.1.1
           make_latest: true
           files: |
             ZCodeMobile.ipa
             checksum.txt
           body: |
-            ZCode 手机端未签名包，用 SideStore / AltStore 签名安装。
-            SHA256 见 checksum.txt。
+            修复：玻璃层把布局撑成满屏（首页、连接电脑、底栏）。
+            新增：使用 ZCode 桌面端图标（Apache-2.0，来自 zai-org/ZCode）。
+            未签名 IPA，用 SideStore / AltStore 签名安装，SHA256 见 checksum.txt。
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
