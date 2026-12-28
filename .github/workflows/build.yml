@@ -11,12 +11,12 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -27,11 +27,16 @@ jobs:
           if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
           xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Get XcodeGen
+        run: |
+          set -e
+          curl -sSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q xcodegen.zip
+          chmod +x xcodegen/bin/xcodegen
+          ./xcodegen/bin/xcodegen --version
 
       - name: Generate project
-        run: xcodegen generate
+        run: ./xcodegen/bin/xcodegen generate
 
       - name: Build (unsigned)
         run: |
