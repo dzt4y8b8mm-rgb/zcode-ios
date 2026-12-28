@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// 玻璃层：材质 + 顶部高光 + 细描边 + 柔和落影。
+/// 注意：玻璃必须用 background 语义绘制，不能拿 ZStack 包内容——
+/// Shape 会接受父级全部可用空间，ZStack 会把布局撑成满屏（0.1.0 的真实 bug）。
 struct GlassShape<S: InsettableShape>: View {
     var shape: S
     var material: Material = .ultraThinMaterial
@@ -32,9 +34,8 @@ struct GlassCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ZStack {
+        content.background {
             GlassShape(shape: RoundedRectangle(cornerRadius: corner, style: .continuous))
-            content
         }
     }
 }
@@ -43,9 +44,8 @@ struct GlassCapsule<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ZStack {
+        content.background {
             GlassShape(shape: Capsule(), shadowRadius: 10)
-            content
         }
     }
 }
@@ -54,20 +54,18 @@ struct GlassBar<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ZStack {
+        content.background {
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .overlay(Rectangle().fill(Palette.ink.opacity(0.35)))
-            content
         }
     }
 }
 
 extension View {
     func glassCard(corner: CGFloat = 22) -> some View {
-        ZStack {
+        self.background {
             GlassShape(shape: RoundedRectangle(cornerRadius: corner, style: .continuous))
-            self
         }
     }
 }
