@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-enum AppTab {
+enum AppTab: Hashable {
     case chat, panels, me
 }
 
@@ -10,19 +10,30 @@ struct RootView: View {
     @State private var tab: AppTab = .chat
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             AmbientBackground()
 
-            Group {
-                switch tab {
-                case .chat: ChatScreen()
-                case .panels: PanelsScreen()
-                case .me: SettingsScreen()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 底栏用系统原生 TabView，液态玻璃与动效由系统提供。
+            TabView(selection: $tab) {
+                ChatScreen()
+                    .tag(AppTab.chat)
+                    .tabItem {
+                        Label("对话", systemImage: "bubble.left.and.bubble.right.fill")
+                    }
 
-            TabBar(selection: $tab)
+                PanelsScreen()
+                    .tag(AppTab.panels)
+                    .tabItem {
+                        Label("面板", systemImage: "square.grid.2x2.fill")
+                    }
+
+                SettingsScreen()
+                    .tag(AppTab.me)
+                    .tabItem {
+                        Label("我的", systemImage: "person.crop.circle.fill")
+                    }
+            }
+            .tint(Palette.accent)
         }
         .overlay(alignment: .top) {
             ToastView(text: model.toast) { model.toast = nil }
@@ -40,6 +51,11 @@ struct RootView: View {
                 .presentationDetents([.large])
                 .presentationBackground(.clear)
         }
+        .alert("出问题了", isPresented: alertBinding) {
+            Button("知道了", role: .cancel) { model.alertMessage = nil }
+        } message: {
+            Text(model.alertMessage ?? "")
+        }
         .onChange(of: model.isTurnRunning) { previous, current in
             if previous && !current, UserDefaults.standard.bool(forKey: "notifyOnFinish") {
                 Notifier.turnFinished(title: model.activeSession?.displayTitle ?? "ZCode")
@@ -53,45 +69,12 @@ struct RootView: View {
             }
         }
     }
-}
 
-struct TabBar: View {
-    @Binding var selection: AppTab
-
-    var body: some View {
-        HStack(spacing: 6) {
-            item(.chat, icon: "bubble.left.and.bubble.right.fill", label: "对话")
-            item(.panels, icon: "square.grid.2x2.fill", label: "面板")
-            item(.me, icon: "person.crop.circle.fill", label: "我的")
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .glassCard(corner: 26)
-        .padding(.horizontal, 44)
-        .padding(.bottom, 8)
-    }
-
-    private func item(_ tab: AppTab, icon: String, label: String) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.18)) { selection = tab }
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-        } label: {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 17, weight: .semibold))
-                Text(label)
-                    .font(.system(size: 10, weight: .medium))
-            }
-            .foregroundStyle(selection == tab ? Palette.textPrimary : Palette.textTertiary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .background {
-                if selection == tab {
-                    Capsule().fill(.white.opacity(0.10))
-                }
-            }
-        }
-        .buttonStyle(.plain)
+    private var alertBinding: Binding<Bool> {
+        Binding(
+            get: { model.alertMessage != nil },
+            set: { newValue in if !newValue { model.alertMessage = nil } }
+        )
     }
 }
 
