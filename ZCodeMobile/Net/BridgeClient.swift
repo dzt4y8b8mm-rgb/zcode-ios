@@ -33,6 +33,7 @@ final class BridgeClient {
     func connect(url: URL, token: String, clientName: String) {
         closeSocket()
         closedByUs = false
+        ZLog.info("ws", "open " + url.absoluteString + " token=" + (token.isEmpty ? "(空)" : "(有)"))
         let task = session.webSocketTask(with: url)
         socket = task
         task.resume()
@@ -42,6 +43,7 @@ final class BridgeClient {
 
     func disconnect() {
         closedByUs = true
+        ZLog.info("ws", "主动断开")
         closeSocket()
         failAll(BridgeError(message: "已断开"))
     }
@@ -86,15 +88,17 @@ final class BridgeClient {
         case .data(let raw): data = raw
         @unknown default: data = nil
         }
-        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            ZLog.warn("ws", "收到无法解析的帧")
+            return
+        }
 
         if let id = object["id"] as? Int {
             guard let cont = pending.removeValue(forKey: id) else { return }
             if let error = object["error"] as? [String: Any] {
-                cont.resume(throwing: BridgeError(
-                    code: error["code"] as? Int,
-                    message: error["message"] as? String ?? "请求失败"
-                ))
+                let message = error["message"] as? String ?? "请求失败"
+                ZLog.warn("ws", "应答 " + String(id) + " 报错: " + message)
+                cont.resume(throwing: BridgeError(code: error["code"] as? Int, message: message))
             } else {
                 cont.resume(returning: object["result"] ?? [:])
             }
@@ -105,21 +109,28 @@ final class BridgeClient {
         let params = object["params"] as? [String: Any] ?? [:]
         switch name {
         case "state":
+            ZLog.info("ws", "事件 state")
             onEvent?(.state(params))
         case "session":
+            let type = params["type"] as? String ?? ""
+            ZLog.info("ws", "事件 session." + type)
             onEvent?(.session(
                 sessionId: params["sessionId"] as? String ?? "",
-                type: params["type"] as? String ?? "",
+                type: type,
                 payload: params["payload"] as? [String: Any] ?? [:]
             ))
         case "permission":
+            ZLog.info("ws", "事件 permission")
             onEvent?(.permission(params))
         case "question":
+            ZLog.info("ws", "事件 question")
             onEvent?(.question(params))
         case "pair":
-            onEvent?(.pair(params["state"] as? String ?? ""))
+            let state = params["state"] as? String ?? ""
+            ZLog.info("ws", "事件 pair=" + state)
+            onEvent?(.pair(state))
         default:
-            break
+            ZLog.info("ws", "事件 " + name)
         }
     }
 
@@ -127,14 +138,21 @@ final class BridgeClient {
         let wasUs = closedByUs
         closeSocket()
         failAll(BridgeError(message: "连接已断开"))
-        if !wasUs { onEvent?(.closed(reason)) }
+        if !wasUs {
+            ZLog.error("ws", "连接断开: " + reason)
+            onEvent?(.closed(reason))
+        }
     }
 
     func request(_ method: String, _ params: [String: Any] = [:]) async throws -> Any {
-        guard let socket else { throw BridgeError(message: "未连接电脑") }
+        guard let socket else {
+            ZLog.warn("ws", "请求 " + method + " 失败: 未连接")
+            throw BridgeError(message: "未连接电脑")
+        }
         let id = nextId
         nextId += 1
         let payload: [String: Any] = ["id": id, "method": method, "params": params]
+        ZLog.info("ws", "请求 " + String(id) + " " + method)
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let text = String(data: data, encoding: .utf8) else {
             throw BridgeError(message: "报文编码失败")
