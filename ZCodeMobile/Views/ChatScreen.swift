@@ -8,9 +8,9 @@ enum FeedItem: Identifiable {
 
     var id: String {
         switch self {
-        case .message(let m): return "m-\(m.id)"
-        case .tool(let t): return "t-\(t.id)"
-        case .permission(let p): return "p-\(p.id)"
+        case .message(let m): return "m-" + m.id
+        case .tool(let t): return "t-" + t.id
+        case .permission(let p): return "p-" + p.id
         }
     }
 
@@ -108,7 +108,7 @@ struct ChatScreen: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 14)
+                .padding(.bottom, 28)
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: feed.count) { _, _ in
@@ -171,7 +171,7 @@ struct ChatScreen: View {
         .padding(.vertical, 10)
         .glassCard(corner: 24)
         .padding(.horizontal, 14)
-        .padding(.bottom, 72)
+        .padding(.bottom, 8)
     }
 
     private var canSend: Bool {
